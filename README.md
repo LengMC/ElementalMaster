@@ -1,6 +1,6 @@
 # 🔮 ElementalMaster - 元素大师
 
-[![Minecraft Version](https://img.shields.io/badge/Minecraft-1.20.x-blue.svg)]()
+[![Minecraft Version](https://img.shields.io/badge/Minecraft-1.21.x-blue.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-green.svg)]()
 
 一个基于元素掌控的 Minecraft PVP/PVE 战斗玩法插件，玩家可以掌控火、水、土、风四种元素的力量进行战斗。
