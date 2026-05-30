@@ -1,0 +1,21 @@
+element:
+  max-level: 10
+  passive-unlock-level: 5
+  auto-regen:
+    interval-seconds: 5
+    amount: 2
+  kill-restore:
+    player: 30
+    monster: 10
+  mastery-per-hit: 1
+  level-up-base: 25
+  level-up-growth: 15
+  damage-per-level: 0.05
+  advantage-multiplier: 1.2
+  disadvantage-multiplier: 0.8
+  rank-max-energy:
+    apprentice: 100
+    adept: 200
+    expert: 300
+    master: 400
+    grandmaster: 500
