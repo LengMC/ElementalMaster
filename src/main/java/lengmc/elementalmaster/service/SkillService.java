@@ -172,7 +172,7 @@ public final class SkillService {
         areaDamage(player, center, 6.0, 8.0, target -> {
             target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 10));
             target.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 40, 128));
-            target.getWorld().spawnParticle(Particle.BLOCK, target.getLocation(), 20, 0.5, 0.2, 0.5, 0.0);
+            target.getWorld().spawnParticle(Particle.BLOCK, target.getLocation(), 20, 0.5, 0.2, 0.5, 0.0, Material.STONE.createBlockData());
         });
     }
 
@@ -231,6 +231,15 @@ public final class SkillService {
         }
     }
 
+    private void trailBlock(Player player, double range) {
+        World world = player.getWorld();
+        Location start = player.getEyeLocation();
+        Vector direction = start.getDirection().normalize();
+        for (double distance = 1; distance <= range; distance += 1.2) {
+            world.spawnParticle(Particle.BLOCK, start.clone().add(direction.clone().multiply(distance)), 3, 0.08, 0.08, 0.08, 0.0, Material.STONE.createBlockData());
+        }
+    }
+
     private void igniteNearby(Player player) {
         Location location = player.getLocation();
         player.getWorld().spawnParticle(Particle.FLAME, location, 25, 0.7, 0.1, 0.7, 0.02);
@@ -272,7 +281,7 @@ public final class SkillService {
         if (target instanceof Player victim) {
             finalDamage *= elementService.damageMultiplier(player, victim);
         }
-        target.damage(finalDamage);
+        target.damage(finalDamage, player);
         elementService.addMastery(player);
     }
 
