@@ -2,7 +2,7 @@ name: ElementalMaster
 version: '${project.version}'
 main: lengmc.elementalmaster.ElementalMasterPlugin
 api-version: '1.21'
-author: lengmc
+author: LengMC
 description: 元素大师玩法插件
 commands:
   element:

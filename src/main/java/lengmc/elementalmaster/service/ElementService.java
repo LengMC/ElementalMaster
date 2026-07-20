@@ -9,7 +9,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -149,6 +148,39 @@ public final class ElementService {
         playerData.energy(Math.min(maxEnergy(playerData), playerData.energy() + amount));
     }
 
+    public void restoreEnergyToMax(Player player) {
+        PlayerElementData playerData = data(player);
+        if (!playerData.hasElement()) {
+            return;
+        }
+        playerData.energy(maxEnergy(playerData));
+    }
+
+    public void addWin(Player player) {
+        PlayerElementData playerData = data(player);
+        playerData.wins(playerData.wins() + 1);
+        save(player);
+    }
+
+    public void recordTrial(Player player, int wave, int score) {
+        PlayerElementData playerData = data(player);
+        playerData.bestTrialWave(Math.max(playerData.bestTrialWave(), wave));
+        playerData.trialScore(playerData.trialScore() + score);
+        save(player);
+    }
+
+    public boolean hasRage(Player player) {
+        PlayerElementData playerData = data(player);
+        return playerData.rageExpireAt() > System.currentTimeMillis();
+    }
+
+    public void grantRage(Player player, int seconds) {
+        PlayerElementData playerData = data(player);
+        playerData.rageExpireAt(System.currentTimeMillis() + seconds * 1000L);
+        player.sendMessage(ChatColor.RED + "元素狂暴！" + ChatColor.GRAY + "伤害提升20%，持续 " + seconds + " 秒。");
+        player.playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 1.8f);
+    }
+
     public int maxEnergy(PlayerElementData playerData) {
         ElementRank rank = ElementRank.fromLevel(playerData.level());
         return plugin.getConfig().getInt("element.rank-max-energy." + rank.configKey(), 100);
@@ -188,6 +220,9 @@ public final class ElementService {
             return 1.0;
         }
         double multiplier = 1.0 + (attackerData.level() - 1) * plugin.getConfig().getDouble("element.damage-per-level", 0.05);
+        if (hasRage(attacker)) {
+            multiplier *= plugin.getConfig().getDouble("element.rage.damage-multiplier", 1.2);
+        }
         if (!victimData.hasElement()) {
             return multiplier;
         }
@@ -229,6 +264,8 @@ public final class ElementService {
         playerData.deaths(yaml.getInt("stats.deaths", 0));
         playerData.monsterKills(yaml.getInt("stats.monster-kills", 0));
         playerData.wins(yaml.getInt("stats.wins", 0));
+        playerData.bestTrialWave(yaml.getInt("stats.best-trial-wave", 0));
+        playerData.trialScore(yaml.getInt("stats.trial-score", 0));
         return playerData;
     }
 
@@ -249,6 +286,8 @@ public final class ElementService {
         yaml.set("stats.deaths", playerData.deaths());
         yaml.set("stats.monster-kills", playerData.monsterKills());
         yaml.set("stats.wins", playerData.wins());
+        yaml.set("stats.best-trial-wave", playerData.bestTrialWave());
+        yaml.set("stats.trial-score", playerData.trialScore());
         try {
             yaml.save(file);
         } catch (IOException exception) {
@@ -285,6 +324,8 @@ public final class ElementService {
         playerData.deaths(yaml.getInt("stats.deaths", 0));
         playerData.monsterKills(yaml.getInt("stats.monster-kills", 0));
         playerData.wins(yaml.getInt("stats.wins", 0));
+        playerData.bestTrialWave(yaml.getInt("stats.best-trial-wave", 0));
+        playerData.trialScore(yaml.getInt("stats.trial-score", 0));
         return playerData;
     }
 

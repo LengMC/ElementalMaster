@@ -7,6 +7,9 @@ element:
   kill-restore:
     player: 30
     monster: 10
+  rage:
+    damage-multiplier: 1.2
+    duration-seconds: 10
   mastery-per-hit: 1
   level-up-base: 25
   level-up-growth: 15
@@ -19,3 +22,17 @@ element:
     expert: 300
     master: 400
     grandmaster: 500
+
+arena:
+  target-score: 10
+  min-players: 2
+  max-players: 8
+  auto-start-min-players: 2
+  orb-spawn-interval-seconds: 12
+  orb-restore: 50
+  rage-kill-streak: 3
+
+trial:
+  max-wave: 10
+  radius: 45
+  reward-score-multiplier: 1

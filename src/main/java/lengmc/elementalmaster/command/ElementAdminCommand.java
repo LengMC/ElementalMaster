@@ -1,5 +1,6 @@
 package lengmc.elementalmaster.command;
 
+import lengmc.elementalmaster.service.ArenaService;
 import lengmc.elementalmaster.service.ElementService;
 import lengmc.elementalmaster.service.EnergyOrbService;
 import org.bukkit.Bukkit;
@@ -15,10 +16,12 @@ import java.util.List;
 public final class ElementAdminCommand implements CommandExecutor, TabCompleter {
     private final ElementService elementService;
     private final EnergyOrbService energyOrbService;
+    private final ArenaService arenaService;
 
-    public ElementAdminCommand(ElementService elementService, EnergyOrbService energyOrbService) {
+    public ElementAdminCommand(ElementService elementService, EnergyOrbService energyOrbService, ArenaService arenaService) {
         this.elementService = elementService;
         this.energyOrbService = energyOrbService;
+        this.arenaService = arenaService;
     }
 
     @Override
@@ -37,7 +40,7 @@ public final class ElementAdminCommand implements CommandExecutor, TabCompleter 
             case "reset" -> reset(sender, args);
             case "spawnorb" -> spawnOrb(sender, args);
             case "reload" -> reload(sender);
-            case "arena" -> arena(sender);
+            case "arena" -> arena(sender, args);
             default -> {
                 help(sender, label);
                 yield true;
@@ -123,8 +126,60 @@ public final class ElementAdminCommand implements CommandExecutor, TabCompleter 
         return true;
     }
 
-    private boolean arena(CommandSender sender) {
-        sender.sendMessage(ChatColor.YELLOW + "竞技场管理模块已预留，当前版本先提供元素核心战斗系统。");
+    private boolean arena(CommandSender sender, String[] args) {
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            sender.sendMessage(ChatColor.GOLD + "===== 元素竞技场 =====");
+            if (arenaService.arenaNames().isEmpty()) {
+                sender.sendMessage(ChatColor.YELLOW + "暂无竞技场。站在原版地图中使用 /elementadmin arena create 默认 35 创建。");
+                return true;
+            }
+            for (String name : arenaService.arenaNames()) {
+                sender.sendMessage(arenaService.describeArena(name));
+            }
+            return true;
+        }
+        if (args[1].equalsIgnoreCase("create")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("只有玩家可以在当前位置创建竞技场。");
+                return true;
+            }
+            if (args.length < 3) {
+                sender.sendMessage(ChatColor.RED + "用法：/elementadmin arena create <名称> [半径]");
+                return true;
+            }
+            int radius = 35;
+            if (args.length >= 4) {
+                try {
+                    radius = Integer.parseInt(args[3]);
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage(ChatColor.RED + "半径必须是数字。");
+                    return true;
+                }
+            }
+            arenaService.createArena(player, args[2], radius);
+            return true;
+        }
+        if (args[1].equalsIgnoreCase("start")) {
+            if (args.length < 3 || !arenaService.start(args[2])) {
+                sender.sendMessage(ChatColor.RED + "无法开始竞技场，需要存在该竞技场并至少有2名玩家等待。");
+            } else {
+                sender.sendMessage(ChatColor.GREEN + "竞技场已开始。");
+            }
+            return true;
+        }
+        if (args[1].equalsIgnoreCase("delete")) {
+            if (args.length < 3) {
+                sender.sendMessage(ChatColor.RED + "用法：/elementadmin arena delete <名称>");
+                return true;
+            }
+            if (arenaService.deleteArena(args[2])) {
+                sender.sendMessage(ChatColor.GREEN + "竞技场已删除。");
+            } else {
+                sender.sendMessage(ChatColor.RED + "竞技场正在进行中，无法删除。");
+            }
+            return true;
+        }
+        sender.sendMessage(ChatColor.RED + "用法：/elementadmin arena list|create|start|delete");
         return true;
     }
 
@@ -135,7 +190,10 @@ public final class ElementAdminCommand implements CommandExecutor, TabCompleter 
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " reset <玩家>");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " spawnorb [恢复量]");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " reload");
-        sender.sendMessage(ChatColor.YELLOW + "/" + label + " arena create|setspawn <名称>");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " arena list");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " arena create <名称> [半径]" + ChatColor.GRAY + " - 在原版地图当前位置圈出竞技场");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " arena start <名称>");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " arena delete <名称>");
     }
 
     @Override

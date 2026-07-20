@@ -12,6 +12,9 @@ public final class PlayerElementData {
     private int deaths;
     private int monsterKills;
     private int wins;
+    private long rageExpireAt;
+    private int bestTrialWave;
+    private int trialScore;
 
     public PlayerElementData(UUID uuid) {
         this.uuid = uuid;
@@ -90,7 +93,31 @@ public final class PlayerElementData {
         this.wins = wins;
     }
 
+    public long rageExpireAt() {
+        return rageExpireAt;
+    }
+
+    public void rageExpireAt(long rageExpireAt) {
+        this.rageExpireAt = rageExpireAt;
+    }
+
+    public int bestTrialWave() {
+        return bestTrialWave;
+    }
+
+    public void bestTrialWave(int bestTrialWave) {
+        this.bestTrialWave = bestTrialWave;
+    }
+
+    public int trialScore() {
+        return trialScore;
+    }
+
+    public void trialScore(int trialScore) {
+        this.trialScore = trialScore;
+    }
+
     public int score() {
-        return wins * 10 + kills * 3 + monsterKills + level * 5;
+        return wins * 10 + kills * 3 + monsterKills + level * 5 + trialScore / 10;
     }
 }

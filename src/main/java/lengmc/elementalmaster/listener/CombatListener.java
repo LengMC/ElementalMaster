@@ -2,7 +2,9 @@ package lengmc.elementalmaster.listener;
 
 import lengmc.elementalmaster.model.ElementType;
 import lengmc.elementalmaster.model.PlayerElementData;
+import lengmc.elementalmaster.service.ArenaService;
 import lengmc.elementalmaster.service.ElementService;
+import lengmc.elementalmaster.service.TrialService;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Monster;
@@ -18,13 +20,21 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class CombatListener implements Listener {
     private final ElementService elementService;
+    private final ArenaService arenaService;
+    private final TrialService trialService;
 
-    public CombatListener(ElementService elementService) {
+    public CombatListener(ElementService elementService, ArenaService arenaService, TrialService trialService) {
         this.elementService = elementService;
+        this.arenaService = arenaService;
+        this.trialService = trialService;
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player attacker && event.getEntity() instanceof Player victim && !arenaService.canDamage(attacker, victim)) {
+            event.setCancelled(true);
+            return;
+        }
         if (event.getDamager() instanceof Player attacker && event.getEntity() instanceof Player victim) {
             event.setDamage(event.getDamage() * elementService.damageMultiplier(attacker, victim));
             elementService.addMastery(attacker);
@@ -40,7 +50,13 @@ public final class CombatListener implements Listener {
 
     @EventHandler
     public void onDeath(EntityDeathEvent event) {
+        if (trialService.handleDeath(event)) {
+            return;
+        }
         Player killer = event.getEntity().getKiller();
+        if (event.getEntity() instanceof Player victim) {
+            arenaService.handleDeath(victim, killer);
+        }
         if (killer == null) {
             return;
         }

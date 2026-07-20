@@ -3,19 +3,19 @@ package lengmc.elementalmaster.command;
 import lengmc.elementalmaster.model.ElementRank;
 import lengmc.elementalmaster.model.ElementType;
 import lengmc.elementalmaster.model.PlayerElementData;
+import lengmc.elementalmaster.service.ArenaService;
+import lengmc.elementalmaster.service.ElementItemService;
 import lengmc.elementalmaster.service.ElementService;
 import lengmc.elementalmaster.service.SkillService;
+import lengmc.elementalmaster.service.TrialService;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,10 +23,16 @@ import java.util.List;
 public final class ElementCommand implements CommandExecutor, TabCompleter {
     private final ElementService elementService;
     private final SkillService skillService;
+    private final ElementItemService itemService;
+    private final ArenaService arenaService;
+    private final TrialService trialService;
 
-    public ElementCommand(ElementService elementService, SkillService skillService) {
+    public ElementCommand(ElementService elementService, SkillService skillService, ElementItemService itemService, ArenaService arenaService, TrialService trialService) {
         this.elementService = elementService;
         this.skillService = skillService;
+        this.itemService = itemService;
+        this.arenaService = arenaService;
+        this.trialService = trialService;
     }
 
     @Override
@@ -41,9 +47,11 @@ public final class ElementCommand implements CommandExecutor, TabCompleter {
             case "stats" -> stats(sender);
             case "skills" -> skills(sender);
             case "cast", "skill" -> cast(sender, args);
+            case "kit" -> kit(sender);
             case "top" -> top(sender);
-            case "join" -> placeholder(sender, "游戏模式匹配功能会在竞技场系统完成后开放。");
-            case "leave" -> placeholder(sender, "你当前没有加入任何元素玩法房间。");
+            case "join" -> join(sender, args);
+            case "leave" -> leave(sender);
+            case "trial" -> trial(sender);
             case "reset" -> reset(sender);
             case "scroll" -> scroll(sender, args);
             default -> {
@@ -146,7 +154,63 @@ public final class ElementCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(ChatColor.GRAY + "怪物击杀：" + ChatColor.WHITE + data.monsterKills());
         player.sendMessage(ChatColor.GRAY + "死亡次数：" + ChatColor.WHITE + data.deaths());
         player.sendMessage(ChatColor.GRAY + "胜场：" + ChatColor.WHITE + data.wins());
+        player.sendMessage(ChatColor.GRAY + "试炼最高波数：" + ChatColor.WHITE + data.bestTrialWave());
+        player.sendMessage(ChatColor.GRAY + "试炼积分：" + ChatColor.WHITE + data.trialScore());
         player.sendMessage(ChatColor.GRAY + "综合积分：" + ChatColor.WHITE + data.score());
+        return true;
+    }
+
+    private boolean kit(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("只有玩家可以领取元素法器。");
+            return true;
+        }
+        int given = itemService.giveStarterKit(player);
+        if (given == 0) {
+            player.sendMessage(ChatColor.YELLOW + "你已经拥有三件元素法器了。");
+        } else {
+            player.sendMessage(ChatColor.GREEN + "已补发 " + given + " 件元素法器，右键即可释放技能。");
+        }
+        return true;
+    }
+
+    private boolean join(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("只有玩家可以加入竞技场。");
+            return true;
+        }
+        String mode = args.length >= 2 ? args[1] : "arena";
+        if (mode.equalsIgnoreCase("trial") || mode.equalsIgnoreCase("pve")) {
+            trialService.start(player);
+            return true;
+        }
+        if (!mode.equalsIgnoreCase("arena") && !mode.equalsIgnoreCase("pvp")) {
+            player.sendMessage(ChatColor.RED + "当前可玩模式：/element join arena [名称] 或 /element trial");
+            return true;
+        }
+        String arenaName = args.length >= 3 ? args[2] : null;
+        arenaService.join(player, arenaName);
+        return true;
+    }
+
+    private boolean leave(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("只有玩家可以离开玩法。");
+            return true;
+        }
+        boolean leftArena = arenaService.leave(player, true);
+        if (!leftArena) {
+            trialService.leave(player, true);
+        }
+        return true;
+    }
+
+    private boolean trial(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("只有玩家可以开始修炼试炼。");
+            return true;
+        }
+        trialService.start(player);
         return true;
     }
 
@@ -205,20 +269,11 @@ public final class ElementCommand implements CommandExecutor, TabCompleter {
     }
 
     private ItemStack createResetScroll() {
-        ItemStack item = new ItemStack(Material.PAPER);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(ChatColor.LIGHT_PURPLE + "元素重置卷轴");
-        meta.setLore(List.of(ChatColor.GRAY + "手持后使用 /element reset 可重选元素"));
-        meta.getPersistentDataContainer().set(elementService.resetScrollKey(), PersistentDataType.BYTE, (byte) 1);
-        item.setItemMeta(meta);
-        return item;
+        return itemService.createResetScroll();
     }
 
     private boolean isResetScroll(ItemStack item) {
-        if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) {
-            return false;
-        }
-        return item.getItemMeta().getPersistentDataContainer().has(elementService.resetScrollKey(), PersistentDataType.BYTE);
+        return itemService.isResetScroll(item);
     }
 
     private void sendHelp(CommandSender sender, String label) {
@@ -227,9 +282,11 @@ public final class ElementCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " info" + ChatColor.GRAY + " - 查看元素信息");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " skills" + ChatColor.GRAY + " - 查看技能列表");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " cast <1|2|3>" + ChatColor.GRAY + " - 释放技能");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " kit" + ChatColor.GRAY + " - 补领右键施法法器");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " stats" + ChatColor.GRAY + " - 查看战斗统计");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " top" + ChatColor.GRAY + " - 查看排行榜");
-        sender.sendMessage(ChatColor.YELLOW + "/" + label + " join <模式>" + ChatColor.GRAY + " - 加入游戏模式");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " join arena [名称]" + ChatColor.GRAY + " - 加入元素竞技场");
+        sender.sendMessage(ChatColor.YELLOW + "/" + label + " trial" + ChatColor.GRAY + " - 在当前位置开始修炼试炼");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " leave" + ChatColor.GRAY + " - 离开当前游戏");
         sender.sendMessage(ChatColor.YELLOW + "/" + label + " reset" + ChatColor.GRAY + " - 消耗卷轴重置元素");
         if (sender.hasPermission("elementalmaster.admin")) {
@@ -240,7 +297,7 @@ public final class ElementCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1) {
-            List<String> values = new ArrayList<>(List.of("choose", "info", "skills", "stats", "top", "join", "leave", "cast", "reset"));
+            List<String> values = new ArrayList<>(List.of("choose", "info", "skills", "stats", "top", "join", "leave", "trial", "cast", "kit", "reset"));
             if (sender.hasPermission("elementalmaster.admin")) {
                 values.add("scroll");
             }
@@ -248,6 +305,12 @@ public final class ElementCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("choose")) {
             return filter(List.of("火", "水", "土", "风"), args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("join")) {
+            return filter(List.of("arena", "trial"), args[1]);
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("join")) {
+            return filter(arenaService.arenaNames(), args[2]);
         }
         if (args.length == 2 && (args[0].equalsIgnoreCase("cast") || args[0].equalsIgnoreCase("skill"))) {
             return filter(List.of("1", "2", "3"), args[1]);
